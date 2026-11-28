@@ -56,6 +56,19 @@ export function parseSermon(text) {
     .filter((p) => p.sentences.length);
 }
 
+// 반복할 문장 범위. kind는 'para'(문단) 또는 'section'(대지). to는 포함하지 않아요.
+export function repeatRange(sentences, index, kind) {
+  // 대지는 제목 줄부터 다음 제목 줄 앞까지. 제목이 연달아 있으면 한 덩어리로 봐요.
+  const starts = (i) => (kind === 'para'
+    ? sentences[i].para !== sentences[i - 1].para
+    : sentences[i].heading && !sentences[i - 1].heading);
+  let from = index;
+  while (from > 0 && !starts(from)) from--;
+  let to = index + 1;
+  while (to < sentences.length && !starts(to)) to++;
+  return { kind, from, to };
+}
+
 // 화면과 음성이 같이 쓰는, 한 줄로 편 문장 목록
 export function flatten(paragraphs) {
   return paragraphs.flatMap((p, para) =>

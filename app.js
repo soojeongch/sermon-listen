@@ -1,4 +1,4 @@
-import { parseSermon, flatten, formatTime } from './text.js';
+import { parseSermon, flatten, formatTime, repeatRange } from './text.js';
 import { readSermonFile } from './files.js';
 import { cleanMp3, buildTrack, indexAt } from './mp3.js';
 import { synthesize, VOICES } from './tts.js';
@@ -182,7 +182,7 @@ async function playScreen(id, turn) {
     index: Math.min(sermon.position, sentences.length - 1),
     voice: settings.voice,
     starts: null, url: null, duration: 0,
-    repeat: null, // 반복 중인 문단 번호
+    repeat: null, // 반복 중인 범위 {kind, from, to}
     cancelled: false,
     done: 0, // 이번에 이어서 끝까지 들은 횟수
   };
@@ -203,7 +203,10 @@ async function playScreen(id, turn) {
   p.status = el('p', { className: 'status' });
   p.make = button('목소리 만들기', () => prepare(p, true), 'primary');
   p.playButton = button('▶', toggle, 'play');
-  p.repeatButton = button('문단 반복', toggleRepeat);
+  p.repeatButtons = {
+    para: button('문단 반복', () => toggleRepeat('para')),
+    section: button('대지 반복', () => toggleRepeat('section')),
+  };
   const speed = el('div', { className: 'row' }, ...SPEEDS.map((v) => {
     const b = button(`${v.toFixed(1)}배`, () => {
       settings.speed = v;
@@ -228,7 +231,7 @@ async function playScreen(id, turn) {
       p.playButton,
       button('문장 ▶', () => seek(p.index + 1)),
       button('대지 ⏭', () => jumpHeading(1))),
-    el('div', { className: 'row' }, p.repeatButton, rounds),
+    el('div', { className: 'row' }, p.repeatButtons.para, p.repeatButtons.section, rounds),
     speed);
 
   const remove = button('삭제', async () => {
@@ -313,7 +316,7 @@ function seek(i) {
   const p = player;
   if (!p) return;
   const target = Math.max(0, Math.min(i, p.sentences.length - 1));
-  if (p.repeat !== null) p.repeat = p.sentences[target].para;
+  if (p.repeat) p.repeat = repeatRange(p.sentences, target, p.repeat.kind);
   mark(target);
   if (p.starts) audio.currentTime = p.starts[target];
   savePosition();
@@ -325,11 +328,15 @@ function toggle() {
   else audio.pause();
 }
 
-function toggleRepeat() {
+// 문단 반복과 대지 반복은 둘 중 하나만 켜져요.
+function toggleRepeat(kind) {
   const p = player;
-  p.repeat = p.repeat === null ? p.sentences[p.index].para : null;
-  p.repeatButton.classList.toggle('on', p.repeat !== null);
-  p.repeatButton.textContent = p.repeat === null ? '문단 반복' : '문단 반복 중';
+  p.repeat = p.repeat?.kind === kind ? null : repeatRange(p.sentences, p.index, kind);
+  for (const [name, b] of Object.entries(p.repeatButtons)) {
+    const on = p.repeat?.kind === name;
+    b.classList.toggle('on', on);
+    b.textContent = `${name === 'para' ? '문단' : '대지'} 반복${on ? ' 중' : ''}`;
+  }
 }
 
 function jumpHeading(direction) {
@@ -345,11 +352,10 @@ function jumpHeading(direction) {
 function follow() {
   const p = player;
   if (!p?.starts || audio.seeking) return;
-  if (p.repeat !== null) {
-    const first = p.sentences.findIndex((s) => s.para === p.repeat);
-    const after = p.sentences.findIndex((s) => s.para > p.repeat);
-    const end = after < 0 ? p.duration : p.starts[after];
-    if (audio.currentTime >= end - 0.3) { audio.currentTime = p.starts[first]; mark(first); return; }
+  if (p.repeat) {
+    const { from, to } = p.repeat;
+    const end = to < p.sentences.length ? p.starts[to] : p.duration;
+    if (audio.currentTime >= end - 0.3) { audio.currentTime = p.starts[from]; mark(from); return; }
   }
   const i = indexAt(p.starts, audio.currentTime);
   if (i !== p.index) { mark(i); savePosition(); }
@@ -365,8 +371,8 @@ function savePosition() {
 function onEnded() {
   const p = player;
   if (!p?.starts) return;
-  if (p.repeat !== null) {
-    seek(p.sentences.findIndex((s) => s.para === p.repeat));
+  if (p.repeat) {
+    seek(p.repeat.from);
     audio.play().catch(() => {});
     return;
   }
