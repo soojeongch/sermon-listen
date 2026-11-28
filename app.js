@@ -1,4 +1,4 @@
-import { parseSermon, flatten } from './text.js';
+import { parseSermon, flatten, formatTime } from './text.js';
 import { readSermonFile } from './files.js';
 import { cleanMp3, buildTrack, indexAt } from './mp3.js';
 import { synthesize, VOICES } from './tts.js';
@@ -7,6 +7,7 @@ import * as db from './db.js';
 const view = document.getElementById('view');
 const audio = document.getElementById('audio');
 const SPEEDS = [0.9, 1, 1.2];
+const ROUNDS = [1, 2, 3, 5, 10, 0]; // 0은 무한
 
 const settings = {
   get key() { return localStorage.getItem('ttsKey') || ''; },
@@ -15,6 +16,8 @@ const settings = {
   set voice(v) { localStorage.setItem('voice', v); },
   get speed() { return Number(localStorage.getItem('speed')) || 1; },
   set speed(v) { localStorage.setItem('speed', v); },
+  get rounds() { return Number(localStorage.getItem('rounds') ?? 1); },
+  set rounds(v) { localStorage.setItem('rounds', v); },
 };
 
 let player = null; // 지금 열린 설교
@@ -181,6 +184,7 @@ async function playScreen(id, turn) {
     starts: null, url: null, duration: 0,
     repeat: null, // 반복 중인 문단 번호
     cancelled: false,
+    done: 0, // 이번에 이어서 끝까지 들은 횟수
   };
 
   p.nodes = [];
@@ -205,9 +209,18 @@ async function playScreen(id, turn) {
       settings.speed = v;
       audio.playbackRate = v;
       for (const other of speed.children) other.classList.toggle('on', other === b);
+      showInfo();
     }, v === settings.speed ? 'on' : '');
     return b;
   }));
+  const rounds = el('select', { ariaLabel: '전체 반복' }, ...ROUNDS.map((n) =>
+    el('option', { value: n, textContent: n ? `전체 ${n}번` : '전체 무한 반복' })));
+  rounds.value = settings.rounds;
+  rounds.onchange = () => {
+    settings.rounds = rounds.value;
+    p.done = 0;
+    showInfo();
+  };
   p.controls = el('div', { className: 'controls', hidden: true },
     el('div', { className: 'row' },
       button('⏮ 대지', () => jumpHeading(-1)),
@@ -215,7 +228,7 @@ async function playScreen(id, turn) {
       p.playButton,
       button('문장 ▶', () => seek(p.index + 1)),
       button('대지 ⏭', () => jumpHeading(1))),
-    el('div', { className: 'row' }, p.repeatButton),
+    el('div', { className: 'row' }, p.repeatButton, rounds),
     speed);
 
   const remove = button('삭제', async () => {
@@ -226,8 +239,9 @@ async function playScreen(id, turn) {
   }, 'plain');
 
   p.count = el('p', { className: 'count', textContent: `${sermon.playCount}번 들음` });
+  p.info = el('p', { className: 'count' });
   prepare(p, false);
-  return [header(sermon.title, remove), p.count, text, el('div', { className: 'bottom' }, p.status, p.make, p.controls)];
+  return [header(sermon.title, remove), p.count, p.info, text, el('div', { className: 'bottom' }, p.status, p.make, p.controls)];
 }
 
 // 저장된 음성이 다 있으면 바로 이어 붙이고, 없으면 '만들기'를 눌렀을 때만 받아요.
@@ -266,11 +280,24 @@ async function prepare(p, create) {
     p.status.textContent = '';
     p.make.hidden = true;
     p.controls.hidden = false;
+    showInfo();
     setMediaSession(p);
   } catch (e) {
     p.status.textContent = `${e.message} 다시 누르면 이어서 만들어요.`;
     p.make.disabled = false;
   }
+}
+
+// 지금 속도로 몇 분짜리인지
+function showInfo() {
+  const p = player;
+  if (!p?.starts) return;
+  const one = p.duration / settings.speed;
+  const n = settings.rounds;
+  let line = `설교 길이 ${formatTime(one)} (${settings.speed.toFixed(1)}배)`;
+  if (n > 1) line += ` · ${n}번이면 ${formatTime(one * n)} · 지금 ${Math.min(p.done + 1, n)}번째`;
+  if (n === 0) line += ` · 무한 반복 · 지금 ${p.done + 1}번째`;
+  p.info.textContent = line;
 }
 
 function mark(i, jump = false) {
@@ -348,6 +375,10 @@ function onEnded() {
   mark(0);
   audio.currentTime = 0;
   savePosition();
+  p.done += 1;
+  if (!settings.rounds || p.done < settings.rounds) audio.play().catch(() => {});
+  else p.done = 0;
+  showInfo();
 }
 
 // 잠금 화면의 재생 버튼

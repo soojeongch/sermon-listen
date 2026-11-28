@@ -32,5 +32,6 @@ label { display: flex; flex-direction: column; gap: 4px; color: var(--dim); font
 .controls { display: flex; flex-direction: column; gap: 8px; }
 .controls[hidden], button[hidden] { display: none; }
 .row { display: flex; gap: 6px; }
+.row select { flex: 1; width: auto; padding: 6px; font-size: 15px; text-align: center; }
 .row button { flex: 1; padding: 6px 2px; font-size: 15px; white-space: nowrap; }
 .row button.play { flex: 1.2; font-size: 22px; background: var(--main); color: var(--bg); }

@@ -1,5 +1,5 @@
 // 인터넷이 없어도 앱이 열리게 해요. 인터넷이 되면 항상 새 파일을 받아요.
-const CACHE = 'sermon-listen-v1';
+const CACHE = 'sermon-listen-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'text.js', 'files.js', 'mp3.js', 'tts.js', 'db.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 

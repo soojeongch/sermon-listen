@@ -33,6 +33,14 @@ export function splitSentences(line) {
   return marked.split('\n').map((s) => s.trim()).filter(Boolean).flatMap(splitLong);
 }
 
+export function formatTime(seconds) {
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  if (h) return `${h}시간 ${m}분`;
+  return m ? `${m}분 ${total % 60}초` : `${total}초`;
+}
+
 // 입력: 글 전체. 출력: [{heading, sentences:[...]}]
 export function parseSermon(text) {
   return text
