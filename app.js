@@ -3,6 +3,8 @@ import { readSermonFile } from './files.js';
 import { cleanMp3, buildTrack, indexAt } from './mp3.js';
 import { synthesize, VOICES } from './tts.js';
 import * as db from './db.js';
+import { HISTORY, VERSION } from './version.js';
+import { watchUpdates } from './update.js';
 
 const view = document.getElementById('view');
 const audio = document.getElementById('audio');
@@ -167,6 +169,8 @@ function settingsScreen() {
     el('details', {}, el('summary', { textContent: '음성 키 만드는 방법' }),
       el('ol', {}, ...steps.map((t) => el('li', { textContent: t }))),
       el('p', { textContent: '요금: 이 목소리는 매달 100만 자까지 무료이고, 넘으면 100만 자에 30달러예요(2026년 11월 확인). 설교 한 편은 보통 1만 자 안팎이에요.' })),
+    el('details', {}, el('summary', { textContent: `버전 ${VERSION}` }),
+      el('ul', {}, ...HISTORY.map((h) => el('li', { textContent: `${h.version} (${h.date}): ${h.note}` })))),
     el('div', { className: 'bottom' }, button('저장', () => { apply(); go(''); }, 'primary')),
   ];
 }
@@ -365,7 +369,7 @@ function savePosition() {
   const p = player;
   if (!p) return;
   p.sermon.position = p.index;
-  db.saveSermon(p.sermon).catch(() => {});
+  return db.saveSermon(p.sermon).catch(() => {});
 }
 
 function onEnded() {
@@ -411,5 +415,6 @@ audio.addEventListener('pause', () => {
 window.addEventListener('hashchange', render);
 window.addEventListener('pagehide', savePosition);
 navigator.storage?.persist?.(); // 폰이 저장한 것을 함부로 지우지 않게 요청
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
 render();
+watchUpdates(savePosition);

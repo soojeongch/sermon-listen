@@ -26,6 +26,9 @@ label { display: flex; flex-direction: column; gap: 4px; color: var(--dim); font
 .status:not(:empty) { margin-bottom: 8px; }
 .error { color: #c0392b; margin: 0; }
 .notice { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; }
+#updateBar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 10px; min-height: 0; padding: 6px 6px 6px 16px; border: 0; border-radius: 999px; background: #16213d; color: #fff; font-size: 14px; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+#updateBar .act { background: #fff; color: #16213d; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; }
+details li { font-size: 15px; }
 .script { font-size: 19px; line-height: 1.9; padding-bottom: 24px; }
 .script span { cursor: pointer; border-radius: 4px; }
 .script span.now { background: var(--mark); }
