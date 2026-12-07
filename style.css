@@ -35,6 +35,8 @@ details li { font-size: 15px; }
 .controls { display: flex; flex-direction: column; gap: 8px; }
 .controls[hidden], button[hidden] { display: none; }
 .row { display: flex; gap: 6px; }
+.row input { flex: 1; min-width: 0; }
 .row select { flex: 1; width: auto; padding: 6px; font-size: 15px; text-align: center; }
 .row button { flex: 1; padding: 6px 2px; font-size: 15px; white-space: nowrap; }
+.row button.fit { flex: 0 0 auto; padding: 10px 14px; }
 .row button.play { flex: 1.2; font-size: 22px; background: var(--main); color: var(--bg); }

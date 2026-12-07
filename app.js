@@ -1,5 +1,5 @@
 import { parseSermon, flatten, formatTime, repeatRange, refreshHeadings } from './text.js';
-import { readSermonFile } from './files.js';
+import { readSermonFile, fetchUpnote } from './files.js';
 import { cleanMp3, buildTrack, indexAt } from './mp3.js';
 import { synthesize, voiceFor, VOICES } from './tts.js';
 import * as db from './db.js';
@@ -102,6 +102,19 @@ function addScreen() {
       message.textContent = e.message;
     }
   };
+  const link = el('input', { type: 'url', placeholder: 'https://getupnote.com/share/...' });
+  const grab = button('가져오기', async () => {
+    message.textContent = '';
+    grab.disabled = true;
+    try {
+      const { title: fetchedTitle, text } = await fetchUpnote(link.value);
+      body.value = text;
+      if (!title.value.trim() && fetchedTitle) title.value = fetchedTitle;
+    } catch (e) {
+      message.textContent = e.message;
+    }
+    grab.disabled = false;
+  }, 'fit');
   const save = button('저장', async () => {
     const paragraphs = parseSermon(body.value);
     if (!paragraphs.length) { message.textContent = '설교문이 비어 있어요.'; return; }
@@ -125,6 +138,7 @@ function addScreen() {
   return [
     header('올리기'),
     el('label', {}, '파일에서 가져오기 (txt, docx)', file),
+    el('label', {}, 'UpNote 링크', el('div', { className: 'row' }, link, grab)),
     title, body, message,
     el('div', { className: 'bottom' }, save),
   ];
