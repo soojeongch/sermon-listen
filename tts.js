@@ -3,11 +3,29 @@
 const URL = 'https://texttospeech.googleapis.com/v1/text:synthesize';
 
 export const VOICES = [
-  { id: 'ko-KR-Chirp3-HD-Charon', name: '남성 1 (차분함)' },
-  { id: 'ko-KR-Chirp3-HD-Orus', name: '남성 2 (단단함)' },
-  { id: 'ko-KR-Chirp3-HD-Kore', name: '여성 1 (또렷함)' },
-  { id: 'ko-KR-Chirp3-HD-Aoede', name: '여성 2 (부드러움)' },
+  { id: 'ko-KR-Chirp3-HD-Charon', en: 'en-US-Chirp3-HD-Charon', name: '남성 1 (차분함)' },
+  { id: 'ko-KR-Chirp3-HD-Orus', en: 'en-US-Chirp3-HD-Orus', name: '남성 2 (단단함)' },
+  { id: 'ko-KR-Chirp3-HD-Kore', en: 'en-US-Chirp3-HD-Kore', name: '여성 1 (또렷함)' },
+  { id: 'ko-KR-Chirp3-HD-Aoede', en: 'en-US-Chirp3-HD-Aoede', name: '여성 2 (부드러움)' },
 ];
+
+// 한글이 없고 영문자가 대부분이면 영어 문장으로 판단해요.
+export function isEnglish(text) {
+  if (!text || /\p{Script=Hangul}/u.test(text)) return false;
+  const en = (text.match(/[A-Za-z]/g) || []).length;
+  const total = (text.match(/[\p{L}\p{N}]/gu) || []).length;
+  return en > 0 && en / total > 0.5;
+}
+
+export function voiceFor(text, voice) {
+  if (!isEnglish(text)) return { languageCode: 'ko-KR', name: voice };
+  const found = VOICES.find((v) => v.id === voice);
+  const name = found?.en
+    || (voice.startsWith('en-US-') ? voice
+      : voice.startsWith('ko-KR-Chirp3-HD-') ? voice.replace(/^ko-KR-/, 'en-US-')
+      : 'en-US-Chirp3-HD-Charon');
+  return { languageCode: 'en-US', name };
+}
 
 function explain(status, message) {
   if (status === 400 && /API key/i.test(message)) return '키가 맞지 않아요. 설정에서 다시 붙여넣어 주세요.';
@@ -17,6 +35,7 @@ function explain(status, message) {
 }
 
 export async function synthesize(text, voice, key) {
+  const picked = voiceFor(text, voice);
   let res;
   for (let attempt = 0; ; attempt++) {
     try {
@@ -25,7 +44,7 @@ export async function synthesize(text, voice, key) {
         headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
         body: JSON.stringify({
           input: { text },
-          voice: { languageCode: 'ko-KR', name: voice },
+          voice: picked,
           audioConfig: { audioEncoding: 'MP3' },
         }),
       });

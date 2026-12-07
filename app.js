@@ -1,7 +1,7 @@
-import { parseSermon, flatten, formatTime, repeatRange } from './text.js';
+import { parseSermon, flatten, formatTime, repeatRange, refreshHeadings } from './text.js';
 import { readSermonFile } from './files.js';
 import { cleanMp3, buildTrack, indexAt } from './mp3.js';
-import { synthesize, VOICES } from './tts.js';
+import { synthesize, voiceFor, VOICES } from './tts.js';
 import * as db from './db.js';
 import { HISTORY, VERSION } from './version.js';
 import { watchUpdates } from './update.js';
@@ -180,6 +180,7 @@ async function playScreen(id, turn) {
   const sermon = await db.getSermon(id);
   if (turn !== renderCount) return null;
   if (!sermon) { go(''); return null; }
+  sermon.paragraphs = refreshHeadings(sermon.paragraphs);
   const sentences = flatten(sermon.paragraphs);
   const p = player = {
     sermon, sentences,
@@ -259,7 +260,8 @@ async function prepare(p, create) {
   try {
     const clips = [];
     for (let i = 0; i < sentences.length; i++) {
-      let clip = await db.getClip(sermon.id, voice, i);
+      const actualVoice = voiceFor(sentences[i].text, voice).name;
+      let clip = await db.getClip(sermon.id, actualVoice, i);
       if (p.cancelled) return;
       if (!clip) {
         if (!create) {
@@ -270,7 +272,7 @@ async function prepare(p, create) {
         if (!settings.key) { go('settings'); return; }
         p.status.textContent = `목소리 만드는 중… ${i + 1} / ${sentences.length} (화면을 켜 두세요)`;
         clip = cleanMp3(await synthesize(sentences[i].text, voice, settings.key));
-        await db.saveClip(sermon.id, voice, i, clip);
+        await db.saveClip(sermon.id, actualVoice, i, clip);
         if (p.cancelled) return;
       }
       clips.push({ ...clip, para: sentences[i].para });

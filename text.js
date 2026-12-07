@@ -2,7 +2,7 @@
 
 const MAX_LEN = 250; // 음성 서비스에 한 번에 보내는 최대 글자 수
 
-const HEADING = /^(#{1,3}\s|[0-9]{1,2}[.)]\s|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]|[IVX]{1,4}\.\s|[①②③④⑤⑥⑦⑧⑨⑩]|[■●▶◆]|(첫째|둘째|셋째|넷째|다섯째|서론|본론|결론|대지|첫 번째|두 번째|세 번째|네 번째)(?=$|[\s,.:]))/;
+const HEADING = /^(#{1,3}\s|[0-9]{1,2}[.)]\s|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]|[IVX]{1,4}\.\s|[①②③④⑤⑥⑦⑧⑨⑩]|[■●▶◆]|제?[0-9]{1,2}\s*대지(?=$|[\s,.:])|(서론|본론|결론|대지)(\s*[0-9]{1,2})?(?=$|[\s,.:])|(첫째|둘째|셋째|넷째|다섯째|첫 번째|두 번째|세 번째|네 번째)(?=$|[\s,.:]))/;
 
 export function isHeading(line) {
   return line.length <= 40 && HEADING.test(line);
@@ -67,6 +67,14 @@ export function repeatRange(sentences, index, kind) {
   let to = index + 1;
   while (to < sentences.length && !starts(to)) to++;
   return { kind, from, to };
+}
+
+// 예전에 저장한 설교도 새 제목 규칙으로 다시 판별해요.
+export function refreshHeadings(paragraphs) {
+  return paragraphs.map((p) => ({
+    ...p,
+    heading: p.heading || isHeading(p.sentences.join(' ')),
+  }));
 }
 
 // 화면과 음성이 같이 쓰는, 한 줄로 편 문장 목록
